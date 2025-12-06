@@ -10,6 +10,7 @@ import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import TicTacToeLobby from "./pages/TicTacToeLobby";
 import TicTacToeGame from "./pages/TicTacToeGame";
+import TicTacToeBotGame from "./pages/TicTacToeBotGame";
 import BingoLobby from "./pages/BingoLobby";
 import BingoGame from "./pages/BingoGame";
 import NotFound from "./pages/NotFound";
@@ -29,6 +30,7 @@ const App = () => (
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/tictactoe/lobby" element={<ProtectedRoute><TicTacToeLobby /></ProtectedRoute>} />
             <Route path="/tictactoe/:id" element={<ProtectedRoute><TicTacToeGame /></ProtectedRoute>} />
+            <Route path="/tictactoe/bot" element={<ProtectedRoute><TicTacToeBotGame /></ProtectedRoute>} />
             <Route path="/bingo/lobby" element={<ProtectedRoute><BingoLobby /></ProtectedRoute>} />
             <Route path="/bingo/:id" element={<ProtectedRoute><BingoGame /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />

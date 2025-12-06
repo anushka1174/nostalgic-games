@@ -2,10 +2,8 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
-import { PixelBorder } from '@/components/PixelBorder';
-import { RetroButton } from '@/components/RetroButton';
-import { Input } from '@/components/ui/input';
 import { toast } from '@/hooks/use-toast';
+import { User, Users, Home } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -13,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 
 interface Game {
   id: string;
@@ -161,36 +160,63 @@ export default function TicTacToeLobby() {
   };
 
   return (
-    <div className="min-h-screen bg-background p-4 md:p-8">
-      <div className="max-w-4xl mx-auto">
+    <div className="min-h-screen bg-[#1a1f3c] p-4 flex flex-col">
+      <div className="max-w-lg mx-auto w-full flex-1 flex flex-col">
+        {/* Header */}
         <div className="flex justify-between items-center mb-8">
-          <Link to="/" className="font-mono text-primary hover:text-primary/80 text-lg">
-            ← HOME
+          <Link 
+            to="/" 
+            className="w-10 h-10 bg-[#252b4a] rounded-xl flex items-center justify-center hover:bg-[#2d3456] transition-colors"
+          >
+            <Home className="w-5 h-5 text-white" />
+          </Link>
+          <Link 
+            to="/dashboard" 
+            className="text-white/60 text-sm font-mono hover:text-white transition-colors"
+          >
+            My Stats
           </Link>
         </div>
 
-        <div className="text-center mb-12">
-          <h1 className="text-4xl md:text-5xl font-mono font-bold text-primary mb-2">
-            TIC TAC TOE
+        {/* Logo */}
+        <div className="flex flex-col items-center mb-12">
+          <div className="w-24 h-24 bg-[#4a5cd8] rounded-2xl flex items-center justify-center mb-4 relative">
+            <span className="text-white text-3xl font-bold absolute top-3 left-3">X</span>
+            <span className="text-white text-3xl font-bold absolute bottom-3 right-3">O</span>
+          </div>
+          <h1 className="text-3xl font-mono font-bold text-[#4a5cd8]">
+            Tic-Tac-Toe
           </h1>
-          <p className="text-xl font-mono text-muted-foreground">LOBBY</p>
         </div>
 
-        <div className="flex flex-wrap justify-center gap-4 mb-12">
-          <RetroButton variant="primary" size="lg" onClick={createGame}>
-            CREATE NEW GAME
-          </RetroButton>
+        {/* Main Actions */}
+        <div className="space-y-4 mb-8">
+          <Link
+            to="/tictactoe/bot"
+            className="w-full bg-white text-[#1a1f3c] font-mono font-bold py-4 px-6 rounded-xl flex items-center gap-4 hover:bg-white/90 transition-colors"
+          >
+            <User className="w-6 h-6" />
+            Play Solo (vs Bot)
+          </Link>
+          
+          <button
+            onClick={createGame}
+            className="w-full bg-white text-[#1a1f3c] font-mono font-bold py-4 px-6 rounded-xl flex items-center gap-4 hover:bg-white/90 transition-colors"
+          >
+            <Users className="w-6 h-6" />
+            Create Multiplayer Game
+          </button>
 
           <Dialog open={isJoinDialogOpen} onOpenChange={setIsJoinDialogOpen}>
             <DialogTrigger asChild>
-              <RetroButton variant="secondary" size="lg">
-                JOIN BY ID
-              </RetroButton>
+              <button className="w-full bg-[#4a5568] text-white font-mono font-bold py-4 px-6 rounded-xl flex items-center justify-center hover:bg-[#4a5568]/80 transition-colors">
+                Join Game by ID
+              </button>
             </DialogTrigger>
-            <DialogContent className="bg-card border-4 border-primary">
+            <DialogContent className="bg-[#252b4a] border-0 rounded-2xl">
               <DialogHeader>
-                <DialogTitle className="font-mono text-2xl text-primary">
-                  JOIN GAME
+                <DialogTitle className="font-mono text-xl text-white">
+                  Join Game
                 </DialogTitle>
               </DialogHeader>
               <div className="space-y-4">
@@ -198,76 +224,74 @@ export default function TicTacToeLobby() {
                   placeholder="Enter Game ID"
                   value={joinGameId}
                   onChange={(e) => setJoinGameId(e.target.value)}
-                  className="font-mono bg-input border-4 border-primary text-foreground"
+                  className="font-mono bg-[#1a1f3c] border-0 text-white rounded-xl py-3"
                 />
-                <RetroButton
-                  variant="primary"
-                  className="w-full"
+                <button
                   onClick={handleJoinById}
+                  className="w-full bg-white text-[#1a1f3c] font-mono font-bold py-3 rounded-xl hover:bg-white/90 transition-colors"
                 >
-                  JOIN
-                </RetroButton>
+                  Join
+                </button>
               </div>
             </DialogContent>
           </Dialog>
         </div>
 
-        <PixelBorder variant="primary">
-          <h2 className="text-2xl font-mono font-bold text-primary mb-6">
-            OPEN GAMES
+        {/* Open Games */}
+        <div className="bg-[#252b4a] rounded-2xl p-6 flex-1">
+          <h2 className="text-xl font-mono font-bold text-white mb-4">
+            Open Games
           </h2>
 
           {loading ? (
-            <div className="text-center font-mono text-muted-foreground animate-pulse">
-              LOADING...
+            <div className="text-center font-mono text-white/60 animate-pulse py-8">
+              Loading...
             </div>
           ) : games.length === 0 ? (
-            <div className="text-center font-mono text-muted-foreground">
-              NO OPEN GAMES • CREATE ONE TO START!
+            <div className="text-center font-mono text-white/60 py-8">
+              No open games. Create one to start!
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {games.map((game) => (
                 <div
                   key={game.id}
-                  className="flex flex-col md:flex-row justify-between items-start md:items-center p-4 bg-muted border-2 border-border gap-4"
+                  className="flex justify-between items-center p-4 bg-[#1a1f3c] rounded-xl"
                 >
                   <div className="font-mono">
-                    <div className="text-foreground font-bold">
-                      HOST: {game.profiles?.username || 'Anonymous'}
+                    <div className="text-white font-bold text-sm">
+                      {game.profiles?.username || 'Anonymous'}
                     </div>
-                    <div className="text-sm text-muted-foreground">
-                      ID: {game.id.slice(0, 8)}...
+                    <div className="text-xs text-white/40">
+                      {game.id.slice(0, 8)}...
                     </div>
                   </div>
-                  <div className="flex gap-2">
-                    <span className="px-3 py-1 bg-accent text-accent-foreground font-mono text-sm">
-                      WAITING
+                  <div className="flex gap-2 items-center">
+                    <span className="px-3 py-1 bg-[#4a5cd8]/20 text-[#4a5cd8] font-mono text-xs rounded-lg">
+                      Waiting
                     </span>
                     {game.player_1_id !== user?.id && (
-                      <RetroButton
-                        variant="primary"
-                        size="sm"
+                      <button
                         onClick={() => joinGame(game.id)}
+                        className="px-4 py-2 bg-white text-[#1a1f3c] font-mono text-sm font-bold rounded-lg hover:bg-white/90 transition-colors"
                       >
-                        JOIN
-                      </RetroButton>
+                        Join
+                      </button>
                     )}
                     {game.player_1_id === user?.id && (
-                      <RetroButton
-                        variant="accent"
-                        size="sm"
+                      <button
                         onClick={() => navigate(`/tictactoe/${game.id}`)}
+                        className="px-4 py-2 bg-[#4a5cd8] text-white font-mono text-sm font-bold rounded-lg hover:bg-[#4a5cd8]/80 transition-colors"
                       >
-                        ENTER
-                      </RetroButton>
+                        Enter
+                      </button>
                     )}
                   </div>
                 </div>
               ))}
             </div>
           )}
-        </PixelBorder>
+        </div>
       </div>
     </div>
   );
