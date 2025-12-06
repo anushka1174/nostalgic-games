@@ -2,9 +2,8 @@ import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
-import { PixelBorder } from '@/components/PixelBorder';
-import { RetroButton } from '@/components/RetroButton';
 import { toast } from '@/hooks/use-toast';
+import { Home } from 'lucide-react';
 
 interface GameState {
   board: (string | null)[];
@@ -161,8 +160,8 @@ export default function TicTacToeGame() {
 
   if (loading || !game) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-4xl font-mono text-primary animate-pulse">LOADING...</div>
+      <div className="min-h-screen flex items-center justify-center bg-[#1a1f3c]">
+        <div className="text-2xl font-mono text-white animate-pulse">Loading...</div>
       </div>
     );
   }
@@ -172,55 +171,63 @@ export default function TicTacToeGame() {
   const isDraw = !winner && game.state.board.every((cell) => cell !== null);
   const isWaiting = game.status === 'pending';
 
+  const getStatusText = () => {
+    if (isWaiting) return 'Waiting for opponent...';
+    if (game.status === 'complete') {
+      if (winner) {
+        return winner === mySymbol ? 'You Win!' : 'You Lose!';
+      }
+      return 'Draw!';
+    }
+    return isMyTurn() ? 'Your Turn' : "Opponent's Turn";
+  };
+
   return (
-    <div className="min-h-screen bg-background p-4 md:p-8">
-      <div className="max-w-xl mx-auto">
-        <div className="flex justify-between items-center mb-8">
-          <Link to="/tictactoe/lobby" className="font-mono text-primary hover:text-primary/80 text-lg">
-            ← LOBBY
+    <div className="min-h-screen bg-[#1a1f3c] p-4 flex flex-col">
+      <div className="max-w-md mx-auto w-full flex-1 flex flex-col">
+        {/* Header */}
+        <div className="flex justify-between items-center mb-6">
+          <Link 
+            to="/tictactoe/lobby" 
+            className="w-10 h-10 bg-[#252b4a] rounded-xl flex items-center justify-center hover:bg-[#2d3456] transition-colors"
+          >
+            <Home className="w-5 h-5 text-white" />
           </Link>
-          <div className="font-mono text-sm text-muted-foreground">
+          <span className="font-mono text-white/60 text-sm">
             ID: {id?.slice(0, 8)}...
+          </span>
+        </div>
+
+        {/* Player Info */}
+        {mySymbol && (
+          <div className="flex justify-center gap-4 mb-8">
+            <div className={`flex-1 bg-[#252b4a] rounded-xl p-4 text-center ${mySymbol === 'X' ? 'ring-2 ring-green-400' : ''}`}>
+              <span className="text-green-400 text-2xl font-bold">X</span>
+              <div className="text-white/60 text-xs font-mono mt-1">
+                {mySymbol === 'X' ? 'You' : 'Opponent'}
+              </div>
+            </div>
+            <div className={`flex-1 bg-[#252b4a] rounded-xl p-4 text-center ${mySymbol === 'O' ? 'ring-2 ring-pink-400' : ''}`}>
+              <span className="text-pink-400 text-2xl font-bold">O</span>
+              <div className="text-white/60 text-xs font-mono mt-1">
+                {mySymbol === 'O' ? 'You' : 'Opponent'}
+              </div>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-mono font-bold text-primary mb-4">
-            TIC TAC TOE
-          </h1>
+        {/* Status */}
+        <h2 className={`text-2xl font-mono font-bold text-center mb-6 ${
+          isWaiting ? 'text-[#4a5cd8] animate-pulse' : 
+          game.status === 'complete' ? (winner === mySymbol ? 'text-green-400' : winner ? 'text-pink-400' : 'text-[#4a5cd8]') : 
+          'text-white'
+        }`}>
+          {getStatusText()}
+        </h2>
 
-          {isWaiting ? (
-            <div className="font-mono text-accent animate-pulse text-xl">
-              WAITING FOR OPPONENT...
-            </div>
-          ) : game.status === 'complete' ? (
-            <div className="font-mono text-2xl">
-              {winner ? (
-                <span className={winner === mySymbol ? 'text-primary' : 'text-destructive'}>
-                  {winner === mySymbol ? 'YOU WIN!' : 'YOU LOSE!'}
-                </span>
-              ) : (
-                <span className="text-accent">DRAW!</span>
-              )}
-            </div>
-          ) : (
-            <div className="font-mono text-xl">
-              <span className={isMyTurn() ? 'text-primary' : 'text-muted-foreground'}>
-                {isMyTurn() ? 'YOUR TURN' : "OPPONENT'S TURN"}
-              </span>
-              <span className="text-secondary ml-2">({game.state.currentPlayer})</span>
-            </div>
-          )}
-
-          {mySymbol && (
-            <div className="font-mono text-muted-foreground mt-2">
-              YOU ARE: <span className="text-accent font-bold">{mySymbol}</span>
-            </div>
-          )}
-        </div>
-
-        <PixelBorder variant="primary" className="mb-8">
-          <div className="grid grid-cols-3 gap-2 aspect-square">
+        {/* Game Board */}
+        <div className="bg-[#252b4a] rounded-2xl p-4 mb-8">
+          <div className="grid grid-cols-3 gap-3">
             {game.state.board.map((cell, index) => (
               <button
                 key={index}
@@ -232,29 +239,28 @@ export default function TicTacToeGame() {
                   cell !== null
                 }
                 className={`
-                  aspect-square border-4 border-border bg-muted
-                  font-mono text-5xl md:text-7xl font-bold
-                  transition-all hover:bg-accent/20
-                  disabled:cursor-not-allowed
-                  ${cell === 'X' ? 'text-primary' : 'text-secondary'}
+                  aspect-square bg-[#1a1f3c] rounded-xl
+                  flex items-center justify-center
+                  text-5xl font-bold
+                  transition-all duration-200
+                  hover:bg-[#222847] disabled:cursor-not-allowed
+                  ${cell === 'X' ? 'text-green-400' : cell === 'O' ? 'text-pink-400' : ''}
                 `}
               >
                 {cell}
               </button>
             ))}
           </div>
-        </PixelBorder>
+        </div>
 
+        {/* Actions */}
         {game.status === 'complete' && (
-          <div className="text-center">
-            <RetroButton
-              variant="primary"
-              size="lg"
-              onClick={() => navigate('/tictactoe/lobby')}
-            >
-              PLAY AGAIN
-            </RetroButton>
-          </div>
+          <button
+            onClick={() => navigate('/tictactoe/lobby')}
+            className="w-full bg-white text-[#1a1f3c] font-mono font-bold py-4 rounded-xl hover:bg-white/90 transition-colors"
+          >
+            Play Again
+          </button>
         )}
       </div>
     </div>
