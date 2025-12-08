@@ -3,11 +3,15 @@ import { useAuth } from '@/hooks/useAuth';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
+  requireAuth?: boolean;
 }
 
-export function ProtectedRoute({ children }: ProtectedRouteProps) {
+export function ProtectedRoute({ children, requireAuth = false }: ProtectedRouteProps) {
   const { user, loading } = useAuth();
 
+  // For development: bypass auth requirement
+  const isDevelopment = import.meta.env.DEV;
+  
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -25,6 +29,11 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
         </div>
       </div>
     );
+  }
+
+  // In development mode, allow access without auth for dev routes
+  if (isDevelopment && !requireAuth) {
+    return <>{children}</>;
   }
 
   if (!user) {

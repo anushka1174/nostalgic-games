@@ -28,30 +28,48 @@ export default function TicTacToeLobby() {
   const [loading, setLoading] = useState(true);
   const [joinGameId, setJoinGameId] = useState('');
   const [isJoinDialogOpen, setIsJoinDialogOpen] = useState(false);
+  const [lobbyCode, setLobbyCode] = useState('');
+  const [isLobbyCodeDialogOpen, setIsLobbyCodeDialogOpen] = useState(false);
 
   useEffect(() => {
     fetchGames();
 
+    // Set up real-time subscription for lobby games
     const channel = supabase
-      .channel('tictactoe-lobby')
+      .channel('tictactoe-lobby', {
+        config: {
+          broadcast: { self: true },
+        },
+      })
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
           table: 'games',
-          filter: 'game_type=eq.tictactoe',
+          filter: 'game_type=eq.tictactoe AND status=eq.pending',
         },
-        () => {
-          fetchGames();
+        (payload) => {
+          console.log('Lobby update:', payload);
+          fetchGames(); // Refresh games list
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log('Lobby subscription status:', status);
+        if (status === 'SUBSCRIBED') {
+          console.log('Connected to lobby real-time updates');
+        }
+      });
 
     return () => {
       supabase.removeChannel(channel);
     };
   }, []);
+
+  const generateLobbyCode = (uuid: string): string => {
+    // Take first 6 chars of UUID (without hyphens) and uppercase for readability
+    return uuid.replace(/-/g, '').substring(0, 6).toUpperCase();
+  };
 
   const fetchGames = async () => {
     const { data, error } = await supabase
@@ -98,65 +116,87 @@ export default function TicTacToeLobby() {
         variant: 'destructive',
       });
     } else if (data) {
-      navigate(`/tictactoe/${data.id}`);
+      const code = generateLobbyCode(data.id);
+      setLobbyCode(code);
+      setIsLobbyCodeDialogOpen(true);
+      // Also navigate to game but keep dialog open for sharing
+      setTimeout(() => navigate(`/tictactoe/${data.id}`), 100);
     }
   };
 
   const joinGame = async (gameId: string) => {
-    const { data: game, error: fetchError } = await supabase
-      .from('games')
-      .select('*')
-      .eq('id', gameId)
-      .eq('game_type', 'tictactoe')
-      .maybeSingle();
+    try {
+      console.log('Attempting to join game with code/ID:', gameId);
+      
+      // Use RPC function to join the game (supports both UUID and 6-char code)
+      const { data, error } = await supabase.rpc('join_game', {
+        game_id_param: gameId,
+      });
 
-    if (fetchError || !game) {
+      console.log('RPC Response:', { data, error });
+
+      if (error) {
+        console.error('RPC error:', error);
+        
+        // Check if the error is because the function doesn't exist
+        if (error.message?.includes('function') || error.message?.includes('does not exist')) {
+          toast({
+            title: 'Database Error',
+            description: 'Please apply the SQL migration first. Check APPLY_THIS_SQL.sql file.',
+            variant: 'destructive',
+          });
+        } else {
+          toast({
+            title: 'Error',
+            description: error.message || 'Failed to join game',
+            variant: 'destructive',
+          });
+        }
+        return;
+      }
+
+      if (!data || !data.success) {
+        toast({
+          title: 'Error',
+          description: data?.error || 'Failed to join game',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      // Successfully joined or is the creator
+      if (!data.is_creator) {
+        toast({
+          title: 'Success',
+          description: 'Joined game successfully!',
+        });
+      }
+      // Use the game_id from the response (in case we joined by code)
+      navigate(`/tictactoe/${data.game_id}`);
+    } catch (error) {
+      console.error('Unexpected error:', error);
       toast({
         title: 'Error',
-        description: 'Game not found',
+        description: 'An unexpected error occurred',
         variant: 'destructive',
       });
-      return;
-    }
-
-    if (game.status !== 'pending') {
-      toast({
-        title: 'Error',
-        description: 'Game already started',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    if (game.player_1_id === user?.id) {
-      navigate(`/tictactoe/${gameId}`);
-      return;
-    }
-
-    const { error: updateError } = await supabase
-      .from('games')
-      .update({
-        player_2_id: user?.id,
-        status: 'started',
-      })
-      .eq('id', gameId);
-
-    if (updateError) {
-      toast({
-        title: 'Error',
-        description: 'Failed to join game',
-        variant: 'destructive',
-      });
-    } else {
-      navigate(`/tictactoe/${gameId}`);
     }
   };
 
   const handleJoinById = () => {
     if (joinGameId.trim()) {
-      joinGame(joinGameId.trim());
+      joinGame(joinGameId.trim().toUpperCase());
       setIsJoinDialogOpen(false);
+      setJoinGameId('');
     }
+  };
+
+  const copyLobbyCode = () => {
+    navigator.clipboard.writeText(lobbyCode);
+    toast({
+      title: 'Copied!',
+      description: 'Lobby code copied to clipboard',
+    });
   };
 
   return (
@@ -210,7 +250,7 @@ export default function TicTacToeLobby() {
           <Dialog open={isJoinDialogOpen} onOpenChange={setIsJoinDialogOpen}>
             <DialogTrigger asChild>
               <button className="w-full bg-[#4a5568] text-white font-mono font-bold py-4 px-6 rounded-xl flex items-center justify-center hover:bg-[#4a5568]/80 transition-colors">
-                Join Game by ID
+                Join Game by Code
               </button>
             </DialogTrigger>
             <DialogContent className="bg-[#252b4a] border-0 rounded-2xl">
@@ -221,17 +261,50 @@ export default function TicTacToeLobby() {
               </DialogHeader>
               <div className="space-y-4">
                 <Input
-                  placeholder="Enter Game ID"
+                  placeholder="Enter 6-digit Lobby Code"
                   value={joinGameId}
-                  onChange={(e) => setJoinGameId(e.target.value)}
-                  className="font-mono bg-[#1a1f3c] border-0 text-white rounded-xl py-3"
+                  onChange={(e) => setJoinGameId(e.target.value.toUpperCase())}
+                  maxLength={6}
+                  className="font-mono bg-[#1a1f3c] border-0 text-white rounded-xl py-3 text-center text-2xl tracking-widest"
                 />
                 <button
                   onClick={handleJoinById}
-                  className="w-full bg-white text-[#1a1f3c] font-mono font-bold py-3 rounded-xl hover:bg-white/90 transition-colors"
+                  disabled={joinGameId.length !== 6}
+                  className="w-full bg-white text-[#1a1f3c] font-mono font-bold py-3 rounded-xl hover:bg-white/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Join
                 </button>
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={isLobbyCodeDialogOpen} onOpenChange={setIsLobbyCodeDialogOpen}>
+            <DialogContent className="bg-[#252b4a] border-0 rounded-2xl">
+              <DialogHeader>
+                <DialogTitle className="font-mono text-xl text-white text-center">
+                  Your Lobby Code
+                </DialogTitle>
+              </DialogHeader>
+              <div className="space-y-6">
+                <div className="text-center">
+                  <p className="text-white/60 font-mono text-sm mb-4">
+                    Share this code with your friend:
+                  </p>
+                  <div className="bg-[#1a1f3c] rounded-xl p-6 mb-4">
+                    <div className="text-5xl font-mono font-bold text-[#4a5cd8] tracking-widest">
+                      {lobbyCode}
+                    </div>
+                  </div>
+                  <button
+                    onClick={copyLobbyCode}
+                    className="w-full bg-[#4a5cd8] text-white font-mono font-bold py-3 rounded-xl hover:bg-[#4a5cd8]/80 transition-colors"
+                  >
+                    Copy Code
+                  </button>
+                </div>
+                <p className="text-white/40 font-mono text-xs text-center">
+                  Waiting for opponent to join...
+                </p>
               </div>
             </DialogContent>
           </Dialog>
@@ -263,7 +336,7 @@ export default function TicTacToeLobby() {
                       {game.profiles?.username || 'Anonymous'}
                     </div>
                     <div className="text-xs text-white/40">
-                      {game.id.slice(0, 8)}...
+                      Code: {generateLobbyCode(game.id)}
                     </div>
                   </div>
                   <div className="flex gap-2 items-center">

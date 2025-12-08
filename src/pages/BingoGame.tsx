@@ -24,6 +24,11 @@ interface Game {
   state: GameState;
 }
 
+interface SessionScore {
+  player1Wins: number;
+  player2Wins: number;
+}
+
 const BINGO_LETTERS = ['B', 'I', 'N', 'G', 'O'];
 
 const WINNING_LINES = [
@@ -50,6 +55,9 @@ export default function BingoGame() {
   const navigate = useNavigate();
   const [game, setGame] = useState<Game | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionScore, setSessionScore] = useState<SessionScore>({ player1Wins: 0, player2Wins: 0 });
+  const [showWinModal, setShowWinModal] = useState(false);
+  const [winStatus, setWinStatus] = useState<'win' | 'loss' | null>(null);
 
   useEffect(() => {
     if (id) {
@@ -65,8 +73,24 @@ export default function BingoGame() {
             table: 'games',
             filter: `id=eq.${id}`,
           },
-          () => {
-            fetchGame();
+          (payload) => {
+            const updatedGame = payload.new as Game;
+            
+            // Check if game just completed
+            if (updatedGame.status === 'complete' && game?.status !== 'complete') {
+              const isMe = updatedGame.winner_id === user?.id;
+              setWinStatus(isMe ? 'win' : 'loss');
+              setShowWinModal(true);
+              
+              // Update session score
+              if (updatedGame.player_1_id === updatedGame.winner_id) {
+                setSessionScore(prev => ({ ...prev, player1Wins: prev.player1Wins + 1 }));
+              } else {
+                setSessionScore(prev => ({ ...prev, player2Wins: prev.player2Wins + 1 }));
+              }
+            }
+            
+            setGame(updatedGame);
           }
         )
         .subscribe();
@@ -169,6 +193,8 @@ export default function BingoGame() {
   const claimBingo = async () => {
     if (!game || !checkBingo()) return;
 
+    const isPlayer1Winner = game.player_1_id === user?.id;
+    
     await supabase
       .from('games')
       .update({
@@ -178,11 +204,16 @@ export default function BingoGame() {
       .eq('id', id);
 
     // Update stats
-    const loserId = isPlayer1 ? game.player_2_id : game.player_1_id;
+    const loserId = isPlayer1Winner ? game.player_2_id : game.player_1_id;
     await (supabase.rpc as any)('increment_bingo_wins', { user_id_param: user?.id });
     if (loserId) {
       await (supabase.rpc as any)('increment_bingo_losses', { user_id_param: loserId });
     }
+
+    // Show win modal - but don't update score here
+    // Score will be updated via real-time subscription
+    setWinStatus('win');
+    setShowWinModal(true);
 
     toast({
       title: 'BINGO!',
@@ -197,6 +228,75 @@ export default function BingoGame() {
     if (num <= 45) return 'N';
     if (num <= 60) return 'G';
     return 'O';
+  };
+
+  const playAgain = async () => {
+    if (!game || !user) return;
+
+    setShowWinModal(false);
+    setWinStatus(null);
+
+    // Generate new cards
+    const player1Card = generateBingoCard();
+    const player2Card = generateBingoCard();
+
+    const newState = {
+      player1Card,
+      player2Card,
+      player1Marked: [12],
+      player2Marked: [12],
+      calledNumbers: [] as number[],
+      currentCaller: game.player_1_id,
+    };
+
+    const { error } = await supabase
+      .from('games')
+      .update({
+        state: newState,
+        status: 'started',
+        winner_id: null,
+      })
+      .eq('id', id);
+
+    if (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to start new game',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const generateBingoCard = (): number[] => {
+    const card: number[] = [];
+    const ranges = [
+      { min: 1, max: 15 },
+      { min: 16, max: 30 },
+      { min: 31, max: 45 },
+      { min: 46, max: 60 },
+      { min: 61, max: 75 },
+    ];
+
+    for (const range of ranges) {
+      const columnNumbers: number[] = [];
+      while (columnNumbers.length < 5) {
+        const num = Math.floor(Math.random() * (range.max - range.min + 1)) + range.min;
+        if (!columnNumbers.includes(num)) {
+          columnNumbers.push(num);
+        }
+      }
+      card.push(...columnNumbers);
+    }
+
+    const grid: number[] = [];
+    for (let row = 0; row < 5; row++) {
+      for (let col = 0; col < 5; col++) {
+        grid.push(card[col * 5 + row]);
+      }
+    }
+    
+    grid[12] = 0;
+    return grid;
   };
 
   if (loading || !game) {
@@ -216,13 +316,78 @@ export default function BingoGame() {
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
+      {/* Win/Loss Modal */}
+      {showWinModal && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 backdrop-blur-sm">
+          <div className="bg-card rounded-3xl p-8 max-w-sm w-full mx-4 shadow-2xl border-4 border-secondary animate-in zoom-in duration-300">
+            {/* Icon and Title */}
+            <div className="text-center mb-6">
+              {winStatus === 'win' && (
+                <>
+                  <div className="text-6xl mb-4">🎉</div>
+                  <h1 className="text-4xl font-mono font-bold text-secondary mb-2">YOU WIN!</h1>
+                  <p className="text-muted-foreground font-mono text-sm">EXCELLENT!</p>
+                </>
+              )}
+              {winStatus === 'loss' && (
+                <>
+                  <div className="text-6xl mb-4">😢</div>
+                  <h1 className="text-4xl font-mono font-bold text-destructive mb-2">YOU LOSE!</h1>
+                  <p className="text-muted-foreground font-mono text-sm">BETTER LUCK NEXT TIME!</p>
+                </>
+              )}
+            </div>
+
+            {/* Session Score */}
+            <div className="bg-muted border-4 border-border rounded-xl p-4 mb-6">
+              <div className="grid grid-cols-2 gap-4 text-center">
+                <div>
+                  <div className="text-3xl font-bold text-secondary font-mono">{sessionScore.player1Wins}</div>
+                  <div className="text-xs text-muted-foreground font-mono mt-1">WINS</div>
+                </div>
+                <div>
+                  <div className="text-3xl font-bold text-destructive font-mono">{sessionScore.player2Wins}</div>
+                  <div className="text-xs text-muted-foreground font-mono mt-1">LOSSES</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Buttons */}
+            <div className="flex gap-3">
+              <RetroButton
+                variant="secondary"
+                size="lg"
+                className="flex-1"
+                onClick={playAgain}
+              >
+                PLAY AGAIN
+              </RetroButton>
+              <RetroButton
+                variant="primary"
+                size="lg"
+                className="flex-1"
+                onClick={() => navigate('/bingo/lobby')}
+              >
+                LOBBY
+              </RetroButton>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="max-w-4xl mx-auto">
         <div className="flex justify-between items-center mb-8">
           <Link to="/bingo/lobby" className="font-mono text-secondary hover:text-secondary/80 text-lg">
             ← LOBBY
           </Link>
-          <div className="font-mono text-sm text-muted-foreground">
-            ID: {id?.slice(0, 8)}...
+          <div className="flex items-center gap-4">
+            <div className="font-mono text-sm text-muted-foreground">
+              ID: {id?.slice(0, 8)}...
+            </div>
+            <div className="bg-card border-4 border-secondary rounded-lg px-3 py-2">
+              <div className="font-mono text-xs text-muted-foreground">Session</div>
+              <div className="font-mono text-white font-bold">{sessionScore.player1Wins}-{sessionScore.player2Wins}</div>
+            </div>
           </div>
         </div>
 
@@ -350,14 +515,21 @@ export default function BingoGame() {
           </div>
         </div>
 
-        {isComplete && (
-          <div className="text-center mt-8">
+        {isComplete && !showWinModal && (
+          <div className="text-center mt-8 flex gap-4 justify-center">
             <RetroButton
               variant="secondary"
               size="lg"
-              onClick={() => navigate('/bingo/lobby')}
+              onClick={playAgain}
             >
               PLAY AGAIN
+            </RetroButton>
+            <RetroButton
+              variant="primary"
+              size="lg"
+              onClick={() => navigate('/bingo/lobby')}
+            >
+              LOBBY
             </RetroButton>
           </div>
         )}

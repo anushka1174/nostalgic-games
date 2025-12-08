@@ -63,6 +63,9 @@ export default function BingoLobby() {
   const [loading, setLoading] = useState(true);
   const [joinGameId, setJoinGameId] = useState('');
   const [isJoinDialogOpen, setIsJoinDialogOpen] = useState(false);
+  const [lobbyCode, setLobbyCode] = useState('');
+  const [isLobbyCodeDialogOpen, setIsLobbyCodeDialogOpen] = useState(false);
+  const [createdGameId, setCreatedGameId] = useState('');
 
   useEffect(() => {
     fetchGames();
@@ -137,15 +140,91 @@ export default function BingoLobby() {
         variant: 'destructive',
       });
     } else if (data) {
-      navigate(`/bingo/${data.id}`);
+      const code = data.id.replace(/-/g, '').substring(0, 6).toUpperCase();
+      setLobbyCode(code);
+      setCreatedGameId(data.id);
+      setIsLobbyCodeDialogOpen(true);
     }
   };
 
   const joinGame = async (gameId: string) => {
+    // If it's a code, we need to find the full UUID first
+    let fullGameId = gameId;
+    
+    if (gameId.length === 6) {
+      // It's a code - find the game by matching first 6 chars of UUID
+      const { data: gamesData, error: searchError } = await supabase
+        .from('games')
+        .select('id, status, player_1_id, player_2_id, state')
+        .eq('game_type', 'bingo')
+        .eq('status', 'pending');
+
+      if (searchError || !gamesData || gamesData.length === 0) {
+        toast({
+          title: 'Error',
+          description: 'Game not found',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      // Find game with matching code
+      const matchedGame = gamesData.find(g => 
+        g.id.replace(/-/g, '').substring(0, 6).toUpperCase() === gameId.toUpperCase()
+      );
+
+      if (!matchedGame) {
+        toast({
+          title: 'Error',
+          description: 'Game not found',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      fullGameId = matchedGame.id;
+      
+      // If player 1, just navigate
+      if (matchedGame.player_1_id === user?.id) {
+        navigate(`/bingo/${fullGameId}`);
+        return;
+      }
+
+      // Player 2 joining
+      const player2Card = generateBingoCard();
+      const currentState = matchedGame.state as any;
+      
+      const newState = {
+        ...currentState,
+        player2Card,
+      };
+
+      const { error: updateError } = await supabase
+        .from('games')
+        .update({
+          player_2_id: user?.id,
+          status: 'started',
+          state: newState,
+        })
+        .eq('id', fullGameId);
+
+      if (updateError) {
+        toast({
+          title: 'Error',
+          description: 'Failed to join game',
+          variant: 'destructive',
+        });
+      } else {
+        navigate(`/bingo/${fullGameId}`);
+      }
+      return;
+    }
+
+    // Original full UUID join
     const { data: game, error: fetchError } = await supabase
       .from('games')
       .select('*')
-      .eq('id', gameId)
+      .eq('id', fullGameId)
       .eq('game_type', 'bingo')
       .maybeSingle();
 
@@ -168,7 +247,7 @@ export default function BingoLobby() {
     }
 
     if (game.player_1_id === user?.id) {
-      navigate(`/bingo/${gameId}`);
+      navigate(`/bingo/${fullGameId}`);
       return;
     }
 
@@ -187,7 +266,7 @@ export default function BingoLobby() {
         status: 'started',
         state: newState,
       })
-      .eq('id', gameId);
+      .eq('id', fullGameId);
 
     if (updateError) {
       toast({
@@ -196,13 +275,24 @@ export default function BingoLobby() {
         variant: 'destructive',
       });
     } else {
-      navigate(`/bingo/${gameId}`);
+      navigate(`/bingo/${fullGameId}`);
     }
   };
 
   const handleJoinById = () => {
     if (joinGameId.trim()) {
       joinGame(joinGameId.trim());
+      setIsJoinDialogOpen(false);
+    }
+  };
+
+  const generateLobbyCode = (uuid: string): string => {
+    return uuid.replace(/-/g, '').substring(0, 6).toUpperCase();
+  };
+
+  const handleJoinByCode = () => {
+    if (lobbyCode.trim()) {
+      joinGame(lobbyCode.trim());
       setIsJoinDialogOpen(false);
     }
   };
@@ -231,7 +321,7 @@ export default function BingoLobby() {
           <Dialog open={isJoinDialogOpen} onOpenChange={setIsJoinDialogOpen}>
             <DialogTrigger asChild>
               <RetroButton variant="primary" size="lg">
-                JOIN BY ID
+                JOIN BY CODE
               </RetroButton>
             </DialogTrigger>
             <DialogContent className="bg-card border-4 border-secondary">
@@ -242,10 +332,11 @@ export default function BingoLobby() {
               </DialogHeader>
               <div className="space-y-4">
                 <Input
-                  placeholder="Enter Game ID"
+                  placeholder="Enter 6-character code"
                   value={joinGameId}
-                  onChange={(e) => setJoinGameId(e.target.value)}
+                  onChange={(e) => setJoinGameId(e.target.value.toUpperCase())}
                   className="font-mono bg-input border-4 border-secondary text-foreground"
+                  maxLength={6}
                 />
                 <RetroButton
                   variant="secondary"
@@ -258,6 +349,52 @@ export default function BingoLobby() {
             </DialogContent>
           </Dialog>
         </div>
+
+        {/* Lobby Code Modal */}
+        <Dialog open={isLobbyCodeDialogOpen} onOpenChange={setIsLobbyCodeDialogOpen}>
+          <DialogContent className="bg-card border-4 border-secondary max-w-sm">
+            <DialogHeader>
+              <DialogTitle className="font-mono text-2xl text-secondary text-center">
+                LOBBY CODE
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <p className="text-center font-mono text-muted-foreground">
+                Share this code with your friend:
+              </p>
+              <div className="bg-muted border-4 border-secondary p-6 text-center">
+                <div className="text-4xl font-mono font-bold text-secondary tracking-widest">
+                  {lobbyCode}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <RetroButton
+                  variant="secondary"
+                  className="flex-1"
+                  onClick={() => {
+                    navigator.clipboard.writeText(lobbyCode);
+                    toast({
+                      title: 'Copied!',
+                      description: 'Lobby code copied to clipboard',
+                    });
+                  }}
+                >
+                  COPY
+                </RetroButton>
+                <RetroButton
+                  variant="primary"
+                  className="flex-1"
+                  onClick={() => {
+                    setIsLobbyCodeDialogOpen(false);
+                    navigate(`/bingo/${createdGameId}`);
+                  }}
+                >
+                  PLAY
+                </RetroButton>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
 
         <PixelBorder variant="secondary">
           <h2 className="text-2xl font-mono font-bold text-secondary mb-6">
