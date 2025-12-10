@@ -7,8 +7,6 @@
 
 -- Drop the old update policy
 DROP POLICY IF EXISTS "Players can update their games" ON public.games;
-DROP POLICY IF EXISTS "Players can update their own games" ON public.games;
-DROP POLICY IF EXISTS "Anyone can join pending games" ON public.games;
 
 -- Create new policies that allow joining games
 CREATE POLICY "Players can update their own games" 

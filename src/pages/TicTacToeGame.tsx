@@ -23,12 +23,6 @@ interface Game {
   state: GameState;
 }
 
-interface SessionScore {
-  player1Wins: number;
-  player2Wins: number;
-  draws: number;
-}
-
 const WINNING_COMBINATIONS = [
   [0, 1, 2], [3, 4, 5], [6, 7, 8],
   [0, 3, 6], [1, 4, 7], [2, 5, 8],
@@ -40,9 +34,6 @@ export default function TicTacToeGame() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [playerJoinedMessage, setPlayerJoinedMessage] = useState<string | null>(null);
-  const [sessionScore, setSessionScore] = useState<SessionScore>({ player1Wins: 0, player2Wins: 0, draws: 0 });
-  const [showWinModal, setShowWinModal] = useState(false);
-  const [winStatus, setWinStatus] = useState<'win' | 'loss' | 'draw' | null>(null);
 
   // Use the real-time game hook
   const { game, loading } = useRealtimeGame({
@@ -117,23 +108,8 @@ export default function TicTacToeGame() {
       winnerId = winner === game.state.player1Symbol ? game.player_1_id : game.player_2_id;
       newStatus = 'complete';
       await updatePlayerStats(winnerId, game.player_1_id, game.player_2_id!);
-      
-      // Update session score
-      if (winnerId === game.player_1_id) {
-        setSessionScore(prev => ({ ...prev, player1Wins: prev.player1Wins + 1 }));
-      } else {
-        setSessionScore(prev => ({ ...prev, player2Wins: prev.player2Wins + 1 }));
-      }
-      
-      // Show win/loss modal
-      const isPlayerWinner = winnerId === user.id;
-      setWinStatus(isPlayerWinner ? 'win' : 'loss');
-      setShowWinModal(true);
     } else if (isDraw) {
       newStatus = 'complete';
-      setSessionScore(prev => ({ ...prev, draws: prev.draws + 1 }));
-      setWinStatus('draw');
-      setShowWinModal(true);
     }
 
     await supabase
@@ -165,39 +141,6 @@ export default function TicTacToeGame() {
     return mySymbol === game?.state.currentPlayer;
   };
 
-  const playAgain = async () => {
-    if (!game || !user) return;
-    
-    setShowWinModal(false);
-    setWinStatus(null);
-
-    // Create fresh game state
-    const newGameState = {
-      board: Array(9).fill(null),
-      currentPlayer: 'X',
-      player1Symbol: 'X',
-      player2Symbol: 'O',
-    };
-
-    // Update the game with new state
-    const { error } = await supabase
-      .from('games')
-      .update({
-        state: newGameState,
-        status: 'started',
-        winner_id: null,
-      })
-      .eq('id', id);
-
-    if (error) {
-      toast({
-        title: 'Error',
-        description: 'Failed to start new game',
-        variant: 'destructive',
-      });
-    }
-  };
-
   if (loading || !game) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#1a1f3c]">
@@ -224,77 +167,9 @@ export default function TicTacToeGame() {
 
   return (
     <div className="min-h-screen bg-[#1a1f3c] p-4 flex flex-col">
-      {/* Win/Loss/Draw Modal */}
-      {showWinModal && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 backdrop-blur-sm">
-          <div className="bg-[#252b4a] rounded-3xl p-8 max-w-sm w-full mx-4 shadow-2xl animate-in zoom-in duration-300">
-            {/* Icon and Title */}
-            <div className="text-center mb-6">
-              {winStatus === 'win' && (
-                <>
-                  <div className="text-6xl mb-4">🎉</div>
-                  <h1 className="text-4xl font-mono font-bold text-green-400 mb-2">YOU WIN!</h1>
-                  <p className="text-white/60 font-mono text-sm">Excellent play!</p>
-                </>
-              )}
-              {winStatus === 'loss' && (
-                <>
-                  <div className="text-6xl mb-4">😢</div>
-                  <h1 className="text-4xl font-mono font-bold text-pink-400 mb-2">YOU LOSE!</h1>
-                  <p className="text-white/60 font-mono text-sm">Better luck next time!</p>
-                </>
-              )}
-              {winStatus === 'draw' && (
-                <>
-                  <div className="text-6xl mb-4">🤝</div>
-                  <h1 className="text-4xl font-mono font-bold text-[#4a5cd8] mb-2">IT'S A DRAW!</h1>
-                  <p className="text-white/60 font-mono text-sm">Great match!</p>
-                </>
-              )}
-            </div>
-
-            {/* Session Score */}
-            <div className="bg-[#1a1f3c] rounded-xl p-4 mb-6">
-              <div className="grid grid-cols-3 gap-4 text-center">
-                <div>
-                  <div className="text-2xl font-bold text-green-400 font-mono">{sessionScore.player1Wins}</div>
-                  <div className="text-xs text-white/60 font-mono mt-1">Wins</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-bold text-pink-400 font-mono">{sessionScore.player2Wins}</div>
-                  <div className="text-xs text-white/60 font-mono mt-1">Losses</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-bold text-[#4a5cd8] font-mono">{sessionScore.draws}</div>
-                  <div className="text-xs text-white/60 font-mono mt-1">Draws</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Buttons */}
-            <div className="flex gap-3">
-              <button
-                onClick={playAgain}
-                className="flex-1 bg-[#4a5cd8] text-white font-mono font-bold py-3 rounded-xl hover:bg-[#4a5cd8]/80 transition-colors"
-              >
-                Play Again
-              </button>
-              <button
-                onClick={() => {
-                  navigate('/tictactoe/lobby');
-                }}
-                className="flex-1 bg-[#252b4a] text-white font-mono font-bold py-3 rounded-xl hover:bg-[#2d3456] transition-colors border border-white/10"
-              >
-                Lobby
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Player Join Notification */}
       {playerJoinedMessage && (
-        <div className="fixed top-4 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-6 py-3 rounded-xl font-mono text-sm font-bold z-40 animate-bounce">
+        <div className="fixed top-4 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-6 py-3 rounded-xl font-mono text-sm font-bold z-50 animate-bounce">
           ✅ {playerJoinedMessage}
         </div>
       )}
@@ -313,10 +188,6 @@ export default function TicTacToeGame() {
             <div className="font-mono text-white font-bold text-sm tracking-wider">
               {id?.replace(/-/g, '').substring(0, 6).toUpperCase()}
             </div>
-          </div>
-          <div className="bg-[#252b4a] rounded-xl px-3 py-2">
-            <div className="text-white/40 text-xs font-mono">Session</div>
-            <div className="font-mono text-white font-bold text-sm">{sessionScore.player1Wins}-{sessionScore.player2Wins}</div>
           </div>
         </div>
 
@@ -411,21 +282,13 @@ export default function TicTacToeGame() {
         </div>
 
         {/* Actions */}
-        {game.status === 'complete' && !showWinModal && (
-          <div className="flex gap-3">
-            <button
-              onClick={playAgain}
-              className="flex-1 bg-[#4a5cd8] text-white font-mono font-bold py-4 rounded-xl hover:bg-[#4a5cd8]/80 transition-colors"
-            >
-              Play Again
-            </button>
-            <button
-              onClick={() => navigate('/tictactoe/lobby')}
-              className="flex-1 bg-[#252b4a] text-white font-mono font-bold py-4 rounded-xl hover:bg-[#2d3456] transition-colors border border-white/10"
-            >
-              Lobby
-            </button>
-          </div>
+        {game.status === 'complete' && (
+          <button
+            onClick={() => navigate('/tictactoe/lobby')}
+            className="w-full bg-white text-[#1a1f3c] font-mono font-bold py-4 rounded-xl hover:bg-white/90 transition-colors"
+          >
+            Play Again
+          </button>
         )}
       </div>
     </div>
