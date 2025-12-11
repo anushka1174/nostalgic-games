@@ -86,6 +86,11 @@ const getCompletedLines = (marked: boolean[]): number[][] => {
   return completedLines;
 };
 
+const generateLobbyCode = (uuid: string): string => {
+  // Take first 6 chars of UUID (without hyphens) and uppercase for readability
+  return uuid.replace(/-/g, '').substring(0, 6).toUpperCase();
+};
+
 export default function BingoGame() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
@@ -349,10 +354,18 @@ export default function BingoGame() {
             ← LOBBY
           </Link>
           <h1 className="text-4xl font-mono font-bold text-white">BINGO</h1>
-          <div className="bg-[#252b4a] border-2 border-[#4a5cd8] rounded-lg px-4 py-2">
-            <div className="font-mono text-xs text-white/60">SCORE</div>
-            <div className="font-mono text-2xl font-bold text-[#4a5cd8]">
-              {sessionScore.player1Wins}-{sessionScore.player2Wins}
+          <div className="flex gap-4">
+            <div className="bg-[#252b4a] border-2 border-[#4a5cd8] rounded-lg px-4 py-2">
+              <div className="font-mono text-xs text-white/60">GAME CODE</div>
+              <div className="font-mono text-2xl font-bold text-[#4a5cd8] tracking-widest">
+                {id ? generateLobbyCode(id) : '---'}
+              </div>
+            </div>
+            <div className="bg-[#252b4a] border-2 border-[#4a5cd8] rounded-lg px-4 py-2">
+              <div className="font-mono text-xs text-white/60">SCORE</div>
+              <div className="font-mono text-2xl font-bold text-[#4a5cd8]">
+                {sessionScore.player1Wins}-{sessionScore.player2Wins}
+              </div>
             </div>
           </div>
         </div>
