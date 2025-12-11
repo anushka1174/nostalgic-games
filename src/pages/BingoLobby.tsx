@@ -9,6 +9,7 @@ import { toast } from '@/hooks/use-toast';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -35,6 +36,11 @@ function generateBingoCard(): number[] {
   return numbers;
 }
 
+const generateLobbyCode = (uuid: string): string => {
+  // Take first 6 chars of UUID (without hyphens) and uppercase for readability
+  return uuid.replace(/-/g, '').substring(0, 6).toUpperCase();
+};
+
 export default function BingoLobby() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -42,6 +48,9 @@ export default function BingoLobby() {
   const [loading, setLoading] = useState(true);
   const [joinGameId, setJoinGameId] = useState('');
   const [isJoinDialogOpen, setIsJoinDialogOpen] = useState(false);
+  const [lobbyCode, setLobbyCode] = useState('');
+  const [currentGameId, setCurrentGameId] = useState('');
+  const [isLobbyCodeDialogOpen, setIsLobbyCodeDialogOpen] = useState(false);
 
   useEffect(() => {
     fetchGames();
@@ -116,74 +125,86 @@ export default function BingoLobby() {
         variant: 'destructive',
       });
     } else if (data) {
-      navigate(`/bingo/${data.id}`);
+      const code = generateLobbyCode(data.id);
+      setLobbyCode(code);
+      setCurrentGameId(data.id);
+      setIsLobbyCodeDialogOpen(true);
     }
   };
 
   const joinGame = async (gameId: string) => {
-    const { data: game, error: fetchError } = await supabase
-      .from('games')
-      .select('*')
-      .eq('id', gameId)
-      .eq('game_type', 'bingo')
-      .maybeSingle();
+    try {
+      console.log('Attempting to join game with code/ID:', gameId);
+      
+      // Use RPC function to join the game (supports both UUID and 6-char code)
+      const { data, error } = await supabase.rpc('join_game_bingo', {
+        game_id_param: gameId,
+      });
 
-    if (fetchError || !game) {
+      console.log('RPC Response:', { data, error });
+
+      if (error) {
+        console.error('RPC error:', error);
+        
+        // Check if the error is because the function doesn't exist
+        if (error.message?.includes('function') || error.message?.includes('does not exist')) {
+          toast({
+            title: 'Database Setup Required',
+            description: 'Please run the SQL from supabase/BINGO_SETUP.sql in your Supabase dashboard',
+            variant: 'destructive',
+          });
+        } else {
+          toast({
+            title: 'Error',
+            description: error.message || 'Failed to join game',
+            variant: 'destructive',
+          });
+        }
+        return;
+      }
+
+      if (!data || !data.success) {
+        toast({
+          title: 'Error',
+          description: data?.error || 'Failed to join game',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      // Successfully joined or is the creator
+      if (!data.is_creator) {
+        toast({
+          title: 'Success',
+          description: 'Joined game successfully!',
+        });
+      }
+      // Use the game_id from the response (in case we joined by code)
+      navigate(`/bingo/${data.game_id}`);
+    } catch (error) {
+      console.error('Unexpected error:', error);
       toast({
         title: 'Error',
-        description: 'Game not found',
+        description: 'An unexpected error occurred',
         variant: 'destructive',
       });
-      return;
-    }
-
-    if (game.status !== 'pending') {
-      toast({
-        title: 'Error',
-        description: 'Game already started',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    if (game.player_1_id === user?.id) {
-      navigate(`/bingo/${gameId}`);
-      return;
-    }
-
-    const player2Card = generateBingoCard();
-    const currentState = game.state as any;
-    
-    const newState = {
-      ...currentState,
-      player2Card,
-    };
-
-    const { error: updateError } = await supabase
-      .from('games')
-      .update({
-        player_2_id: user?.id,
-        status: 'started',
-        state: newState,
-      })
-      .eq('id', gameId);
-
-    if (updateError) {
-      toast({
-        title: 'Error',
-        description: 'Failed to join game',
-        variant: 'destructive',
-      });
-    } else {
-      navigate(`/bingo/${gameId}`);
     }
   };
 
   const handleJoinById = () => {
     if (joinGameId.trim()) {
-      joinGame(joinGameId.trim());
+      joinGame(joinGameId.trim().toUpperCase());
       setIsJoinDialogOpen(false);
+      setJoinGameId('');
     }
+  };
+
+  const copyLobbyCode = () => {
+    navigator.clipboard.writeText(lobbyCode);
+    toast({
+      title: 'Copied!',
+      description: 'Lobby code copied to clipboard',
+    });
   };
 
   return (
@@ -218,12 +239,15 @@ export default function BingoLobby() {
                 <DialogTitle className="font-mono text-2xl text-secondary">
                   JOIN GAME
                 </DialogTitle>
+                <DialogDescription className="font-mono text-muted-foreground">
+                  Enter the 6-character code or game ID
+                </DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
                 <Input
-                  placeholder="Enter Game ID"
+                  placeholder="Enter Game Code or ID"
                   value={joinGameId}
-                  onChange={(e) => setJoinGameId(e.target.value)}
+                  onChange={(e) => setJoinGameId(e.target.value.toUpperCase())}
                   className="font-mono bg-input border-4 border-secondary text-foreground"
                 />
                 <RetroButton
@@ -237,6 +261,46 @@ export default function BingoLobby() {
             </DialogContent>
           </Dialog>
         </div>
+
+        <Dialog open={isLobbyCodeDialogOpen} onOpenChange={setIsLobbyCodeDialogOpen}>
+          <DialogContent className="bg-card border-4 border-secondary">
+            <DialogHeader>
+              <DialogTitle className="font-mono text-2xl text-secondary text-center">
+                GAME CREATED!
+              </DialogTitle>
+              <DialogDescription className="font-mono text-muted-foreground text-center">
+                Share this code with your friend
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-6 text-center">
+              <div className="bg-muted border-4 border-secondary p-6 rounded">
+                <p className="font-mono text-5xl font-bold text-secondary tracking-widest">
+                  {lobbyCode}
+                </p>
+              </div>
+              <RetroButton
+                variant="secondary"
+                className="w-full"
+                onClick={copyLobbyCode}
+              >
+                COPY CODE
+              </RetroButton>
+              <RetroButton
+                variant="primary"
+                className="w-full"
+                onClick={() => {
+                  setIsLobbyCodeDialogOpen(false);
+                  navigate(`/bingo/${currentGameId}`);
+                }}
+              >
+                ENTER GAME
+              </RetroButton>
+              <p className="font-mono text-xs text-muted-foreground">
+                Waiting for opponent to join...
+              </p>
+            </div>
+          </DialogContent>
+        </Dialog>
 
         <PixelBorder variant="secondary">
           <h2 className="text-2xl font-mono font-bold text-secondary mb-6">
@@ -263,7 +327,7 @@ export default function BingoLobby() {
                       HOST: {game.profiles?.username || 'Anonymous'}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      ID: {game.id.slice(0, 8)}...
+                      CODE: {generateLobbyCode(game.id)}
                     </div>
                   </div>
                   <div className="flex gap-2">

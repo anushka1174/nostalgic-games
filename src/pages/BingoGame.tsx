@@ -161,25 +161,48 @@ export default function BingoGame() {
   const toggleNumber = async (index: number) => {
     if (game.status !== 'started') return;
 
-    const newMarked = [...myMarked];
-    newMarked[index] = !newMarked[index];
+    // Get the number that was clicked
+    const numberClicked = myCard[index];
 
-    // Count lines for this player
-    const newLines = countCompleteLines(newMarked);
+    // Mark it on my card
+    const newMyMarked = [...myMarked];
+    newMyMarked[index] = !newMyMarked[index];
+
+    // Find the same number on opponent's card and mark it there too
+    const opponentCard = isPlayer1 ? game.state.player2Card : game.state.player1Card;
+    const opponentMarked = isPlayer1 ? game.state.player2Marked : game.state.player1Marked;
+    
+    const newOpponentMarked = [...opponentMarked];
+    const opponentIndex = opponentCard.indexOf(numberClicked);
+    if (opponentIndex !== -1) {
+      newOpponentMarked[opponentIndex] = !newOpponentMarked[opponentIndex];
+    }
+
+    // Count lines for both players
+    const newMyLines = countCompleteLines(newMyMarked);
+    const newOpponentLines = countCompleteLines(newOpponentMarked);
 
     // Check if this player won
-    const hasWon = newLines >= 5;
+    const hasWon = newMyLines >= 5;
 
     const newState = isPlayer1
       ? {
           ...game.state,
-          player1Marked: newMarked,
-          player1Lines: newLines,
+          player1Card: game.state.player1Card,
+          player2Card: game.state.player2Card,
+          player1Marked: newMyMarked,
+          player2Marked: newOpponentMarked,
+          player1Lines: newMyLines,
+          player2Lines: newOpponentLines,
         }
       : {
           ...game.state,
-          player2Marked: newMarked,
-          player2Lines: newLines,
+          player1Card: game.state.player1Card,
+          player2Card: game.state.player2Card,
+          player1Marked: newOpponentMarked,
+          player2Marked: newMyMarked,
+          player1Lines: newOpponentLines,
+          player2Lines: newMyLines,
         };
 
     const updateData: any = { state: newState };
@@ -309,7 +332,8 @@ export default function BingoGame() {
           </div>
         ) : null}
 
-        {/* Main Game Grid */}
+        {/* Main Game Grid - Only show when game started */}
+        {game.status === 'started' && (
         <div className="flex justify-center mb-8">
           {/* Your Card */}
           <div className="bg-[#252b4a] border-2 border-[#4a5cd8] rounded-xl p-6">
@@ -342,6 +366,7 @@ export default function BingoGame() {
             </div>
           </div>
         </div>
+        )}
 
         {/* Play Again Button */}
         {game.status === 'complete' && (
