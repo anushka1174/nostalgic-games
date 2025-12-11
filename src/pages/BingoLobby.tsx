@@ -106,6 +106,9 @@ export default function BingoLobby() {
       player2Marked: new Array(25).fill(false),
       player1Lines: 0,
       player2Lines: 0,
+      currentTurn: user?.id,
+      player1CompletedLines: [],
+      player2CompletedLines: [],
     };
 
     const { data, error } = await supabase

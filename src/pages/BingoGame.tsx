@@ -11,6 +11,9 @@ interface GameState {
   player2Marked: boolean[];
   player1Lines: number;
   player2Lines: number;
+  currentTurn: string; // player_1_id or player_2_id
+  player1CompletedLines: number[][];
+  player2CompletedLines: number[][];
 }
 
 interface Game {
@@ -69,6 +72,18 @@ const countCompleteLines = (marked: boolean[]): number => {
   }
   
   return count;
+};
+
+const getCompletedLines = (marked: boolean[]): number[][] => {
+  const completedLines: number[][] = [];
+  
+  for (const line of WINNING_LINES) {
+    if (line.every((index) => marked[index])) {
+      completedLines.push(line);
+    }
+  }
+  
+  return completedLines;
 };
 
 export default function BingoGame() {
@@ -160,6 +175,17 @@ export default function BingoGame() {
 
   const toggleNumber = async (index: number) => {
     if (game.status !== 'started') return;
+    
+    // Check if it's the current player's turn
+    const isCurrentPlayerTurn = game.state.currentTurn === user?.id;
+    if (!isCurrentPlayerTurn) {
+      toast({
+        title: 'Not Your Turn',
+        description: 'Wait for your opponent to finish their turn',
+        variant: 'destructive',
+      });
+      return;
+    }
 
     // Get the number that was clicked
     const numberClicked = myCard[index];
@@ -181,9 +207,16 @@ export default function BingoGame() {
     // Count lines for both players
     const newMyLines = countCompleteLines(newMyMarked);
     const newOpponentLines = countCompleteLines(newOpponentMarked);
+    
+    // Get completed lines for both players
+    const newMyCompletedLines = getCompletedLines(newMyMarked);
+    const newOpponentCompletedLines = getCompletedLines(newOpponentMarked);
 
     // Check if this player won
     const hasWon = newMyLines >= 5;
+    
+    // Switch turn to opponent
+    const nextTurn = isPlayer1 ? game.player_2_id : game.player_1_id;
 
     const newState = isPlayer1
       ? {
@@ -194,6 +227,9 @@ export default function BingoGame() {
           player2Marked: newOpponentMarked,
           player1Lines: newMyLines,
           player2Lines: newOpponentLines,
+          currentTurn: nextTurn,
+          player1CompletedLines: newMyCompletedLines,
+          player2CompletedLines: newOpponentCompletedLines,
         }
       : {
           ...game.state,
@@ -203,6 +239,9 @@ export default function BingoGame() {
           player2Marked: newMyMarked,
           player1Lines: newOpponentLines,
           player2Lines: newMyLines,
+          currentTurn: nextTurn,
+          player1CompletedLines: newOpponentCompletedLines,
+          player2CompletedLines: newMyCompletedLines,
         };
 
     const updateData: any = { state: newState };
@@ -235,6 +274,9 @@ export default function BingoGame() {
       player2Marked: new Array(25).fill(false),
       player1Lines: 0,
       player2Lines: 0,
+      currentTurn: game.player_1_id,
+      player1CompletedLines: [],
+      player2CompletedLines: [],
     };
 
     const { error } = await supabase
@@ -330,7 +372,17 @@ export default function BingoGame() {
               </span>
             </div>
           </div>
-        ) : null}
+        ) : (
+          <div className="text-center mb-8">
+            <div className={`font-mono text-xl font-bold py-2 px-4 rounded-lg inline-block ${
+              game.state.currentTurn === user?.id 
+                ? 'bg-[#4a5cd8] text-white' 
+                : 'bg-[#e63946] text-white'
+            }`}>
+              {game.state.currentTurn === user?.id ? "🎮 YOUR TURN" : "⏳ OPPONENT'S TURN"}
+            </div>
+          </div>
+        )}
 
         {/* Main Game Grid - Only show when game started */}
         {game.status === 'started' && (
@@ -341,25 +393,35 @@ export default function BingoGame() {
               YOUR CARD - Lines: {myLines}/5
             </h2>
 
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-5 gap-2 relative">
               {myCard.map((number, index) => {
                 const isMarked = myMarked[index];
+                const isInCompletedLine = isPlayer1 
+                  ? game.state.player1CompletedLines?.some(line => line.includes(index))
+                  : game.state.player2CompletedLines?.some(line => line.includes(index));
 
                 return (
                   <button
                     key={index}
                     onClick={() => toggleNumber(index)}
-                    disabled={game.status !== 'started'}
+                    disabled={game.status !== 'started' || game.state.currentTurn !== user?.id}
                     className={`
                       aspect-square border-2 rounded-lg font-mono font-bold text-xl
-                      transition-all transform
+                      transition-all transform relative
                       ${isMarked 
-                        ? 'bg-[#4a5cd8] text-white border-[#4a5cd8] scale-95' 
+                        ? isInCompletedLine
+                          ? 'bg-[#2ecc71] text-white border-[#2ecc71] scale-95'
+                          : 'bg-[#4a5cd8] text-white border-[#4a5cd8] scale-95' 
                         : 'bg-white text-[#1a1f3c] border-white hover:bg-white/80'}
-                      ${game.status !== 'started' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}
+                      ${game.state.currentTurn !== user?.id ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}
                     `}
                   >
                     {number}
+                    {isInCompletedLine && (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="w-full h-1 bg-white rotate-45 rounded-full"></div>
+                      </div>
+                    )}
                   </button>
                 );
               })}

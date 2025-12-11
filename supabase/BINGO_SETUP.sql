@@ -75,9 +75,21 @@ BEGIN
     SET player_2_id = auth.uid(),
         status = 'started',
         state = jsonb_set(
-            state,
-            '{player2Card}',
-            to_jsonb(player2_card)
+            jsonb_set(
+                jsonb_set(
+                    jsonb_set(
+                        state,
+                        '{player2Card}',
+                        to_jsonb(player2_card)
+                    ),
+                    '{player2Marked}',
+                    to_jsonb(array_fill(false, ARRAY[25]))
+                ),
+                '{player1CompletedLines}',
+                to_jsonb(ARRAY[]::integer[][])
+            ),
+            '{player2CompletedLines}',
+            to_jsonb(ARRAY[]::integer[][])
         ),
         updated_at = now()
     WHERE id = actual_game_id
