@@ -1,0 +1,69 @@
+[33mcommit 06dd93fb51d3a4bfaa75513b74c6e8e90969acfe[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m
+Author: user.name :"Anushka Patil <anushkapatil1174@gmail.com>
+Date:   Thu Dec 11 13:29:32 2025 +0530
+
+    Added code button on game screen
+
+[33mcommit 59d553ec311f59fec823622dcef8b1c05c705b8e[m
+Author: user.name :"Anushka Patil <anushkapatil1174@gmail.com>
+Date:   Thu Dec 11 13:19:03 2025 +0530
+
+    Added functionality to bingo with turn- based gameplay
+
+[33mcommit 8d2d62f0e6dc792ced953a561fc02b2f34033437[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: user.name :"Anushka Patil <anushkapatil1174@gmail.com>
+Date:   Thu Dec 11 13:07:03 2025 +0530
+
+    Fixed the Looby Code Geneartion
+
+[33mcommit fd8c85ab90b12f76c8b8428aa4a8d316a91a70ef[m
+Author: user.name :"Anushka Patil <anushkapatil1174@gmail.com>
+Date:   Wed Dec 10 12:13:01 2025 +0530
+
+    Updated Bingo Card (5X5 Grid)
+
+[33mcommit 7b834beda0abd6a8338fba973a700da3adfdd867[m
+Author: user.name :"Anushka Patil <anushkapatil1174@gmail.com>
+Date:   Mon Dec 8 09:44:12 2025 +0530
+
+    Add multiplayer Tic-Tac-Toe and Bingo games with lobby codes, win/loss modals, play again feature, and session score tracking
+
+[33mcommit 8b46b377f637dd41f93d4a6dacfeceb34a38c641[m
+Merge: 91ec678 c43282f
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Sat Dec 6 06:38:08 2025 +0000
+
+    redesign ttt ui and add bot mode
+    
+    Implement dark minimalist Tic Tac Toe UI across lobby and game pages, update X to green and O to pink, and add a new Solo Bot mode at /tictactoe/bot. Bot plays with simple strategy (block/win/random) and is client-side only (not stored in Supabase). Added new bot game page and UI integrations to support solo play.
+    
+    X-Lovable-Edit-ID: edt-809d63ae-074f-4cb8-ac2c-12887cbd7e64
+
+[33mcommit c43282f569b0ffea3cbea88011e1bb51a4d5b9f0[m
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Sat Dec 6 06:38:07 2025 +0000
+
+    Changes
+
+[33mcommit 91ec678cbf99596ed8be10c747be436fae2047f4[m
+Merge: 534a5a9 c5aa97d
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Sat Dec 6 06:12:42 2025 +0000
+
+    Connect to Lovable Cloud
+    
+    Sets up Supabase backend integration for authentication and real-time data. Includes enabling Realtime, migrations for users/profiles and games, and auto email confirmation configuration.
+    
+    X-Lovable-Edit-ID: edt-6e85f4c5-18ef-4544-96c6-5d9424f9a819
+
+[33mcommit c5aa97db396572de53494765e4178a2bf609e6d5[m
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Sat Dec 6 06:12:42 2025 +0000
+
+    Changes
+
+[33mcommit 534a5a9669597305fbe9e5e5ad73e134c5b016bb[m
+Author: Lovable <noreply@lovable.dev>
+Date:   Wed Jan 1 00:00:00 2025 +0000
+
+    template: new_style_vite_react_shadcn_ts
